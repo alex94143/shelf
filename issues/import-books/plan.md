@@ -8,7 +8,7 @@ Command: `python3 -m shelf import FILE`
 
 ## Task 1: Read the CSV and import new books (finished)
 
-Commit `f9a2929` on the branch `import-books-from-csv`.
+Commit "Add shelf import command for CSV files" on the branch `import-books-from-csv`.
 
 - [x] Add the command in `shelf/commands/import_books.py`. Commands are found automatically, so `cli.py` does not change.
 - [x] Read the file with Python's `csv` module, so `"I, Robot"` stays one title. Require the header `title,author`.
