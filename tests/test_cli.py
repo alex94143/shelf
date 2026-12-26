@@ -33,6 +33,36 @@ class ListCommandTest(ShelfTestCase):
             "#2 [reading] Kindred by Octavia E. Butler",
         ])
 
+    def test_list_can_filter_by_status(self):
+        self.shelf("add", "Dune", "Frank Herbert")
+        self.shelf("add", "Kindred", "Octavia E. Butler", "--status", "reading")
+        self.shelf("add", "Annihilation", "Jeff VanderMeer", "--status", "reading")
+
+        result = self.shelf("list", "--status", "reading")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "#2 [reading] Kindred by Octavia E. Butler",
+            "#3 [reading] Annihilation by Jeff VanderMeer",
+        ])
+
+    def test_list_with_no_matches_reports_the_status(self):
+        self.shelf("add", "Dune", "Frank Herbert")
+
+        result = self.shelf("list", "--status", "done")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "No books with status done.\n")
+
+    def test_list_with_an_invalid_status_is_a_usage_error(self):
+        result = self.shelf("list", "--status", "bogus")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice: 'bogus'", result.stderr)
+        self.assertIn("to-read", result.stderr)
+        self.assertIn("reading", result.stderr)
+        self.assertIn("done", result.stderr)
+
 
 class StartAndFinishCommandTest(ShelfTestCase):
     def test_start_then_finish_a_book(self):
