@@ -18,8 +18,18 @@ def register(subparsers) -> None:
 
 def run(args: argparse.Namespace, store: Store) -> int:
     # Read the whole file first, so a bad row leaves the shelf unchanged.
-    for title, author in read_books(args.file):
-        print(f"Added {store.add(title, author)}")
+    rows = read_books(args.file)
+    shelved = {(book.title, book.author): book for book in reversed(store.load())}
+    added = 0
+    for row in rows:
+        if row in shelved:
+            print(f"Skipped {shelved[row]} (already on your shelf)")
+            continue
+        shelved[row] = store.add(*row)
+        added += 1
+        print(f"Added {shelved[row]}")
+    noun = "book" if added == 1 else "books"
+    print(f"Imported {added} {noun}, skipped {len(rows) - added}.")
     return 0
 
 

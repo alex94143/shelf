@@ -24,6 +24,7 @@ class ImportCommandTest(ShelfTestCase):
         self.assertEqual(result.stdout.splitlines(), [
             "Added #2 [to-read] Piranesi by Susanna Clarke",
             "Added #3 [to-read] Kindred by Octavia E. Butler",
+            "Imported 2 books, skipped 0.",
         ])
         self.assertEqual(self.shelf("list").stdout.splitlines(), [
             "#1 [to-read] Dune by Frank Herbert",
@@ -35,7 +36,10 @@ class ImportCommandTest(ShelfTestCase):
         result = self.import_csv('title,author\n"I, Robot",Isaac Asimov\n')
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "Added #1 [to-read] I, Robot by Isaac Asimov\n")
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added #1 [to-read] I, Robot by Isaac Asimov",
+            "Imported 1 book, skipped 0.",
+        ])
 
     def test_a_missing_file_is_an_error(self):
         self.shelf("add", "Dune", "Frank Herbert")
@@ -59,3 +63,51 @@ class ImportCommandTest(ShelfTestCase):
             with self.subTest(row=row):
                 result = self.import_csv(f"title,author\nPiranesi,Susanna Clarke\n{row}\n")
                 self.assert_rejected(result, "new.csv: line 3: expected a title and an author")
+
+    def test_a_book_already_on_the_shelf_is_skipped_and_keeps_its_status(self):
+        self.shelf("add", "Dune", "Frank Herbert", "--status", "reading")
+        before = self.shelf_path.read_text(encoding="utf-8")
+
+        result = self.import_csv("title,author\nDune,Frank Herbert\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Skipped #1 [reading] Dune by Frank Herbert (already on your shelf)",
+            "Imported 0 books, skipped 1.",
+        ])
+        self.assertEqual(self.shelf_path.read_text(encoding="utf-8"), before)
+
+    def test_a_repeat_within_the_file_is_skipped(self):
+        result = self.import_csv(
+            "title,author\nPiranesi,Susanna Clarke\nPiranesi,Susanna Clarke\n"
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added #1 [to-read] Piranesi by Susanna Clarke",
+            "Skipped #1 [to-read] Piranesi by Susanna Clarke (already on your shelf)",
+            "Imported 1 book, skipped 1.",
+        ])
+
+    def test_only_an_exact_title_and_author_match_is_skipped(self):
+        self.shelf("add", "Dune", "Frank Herbert")
+
+        result = self.import_csv("title,author\nDUNE,Frank Herbert\nDune,Another Author\n")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "Added #2 [to-read] DUNE by Frank Herbert",
+            "Added #3 [to-read] Dune by Another Author",
+            "Imported 2 books, skipped 0.",
+        ])
+
+    def test_a_second_import_of_the_same_file_adds_nothing(self):
+        content = "title,author\nPiranesi,Susanna Clarke\nKindred,Octavia E. Butler\n"
+        self.import_csv(content)
+        before = self.shelf_path.read_text(encoding="utf-8")
+
+        result = self.import_csv(content)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], "Imported 0 books, skipped 2.")
+        self.assertEqual(self.shelf_path.read_text(encoding="utf-8"), before)
